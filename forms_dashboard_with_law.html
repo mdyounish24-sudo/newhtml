@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Forms Management Dashboard</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f0f2f5; color: #333; padding: 1.5rem; }
+    h1 { font-size: 2.0rem; margin-bottom: 0.75rem; color: #2c3e50; }
+    .container { max-width: 1400px; margin: 0 auto; }
+    .stats-overview { display: flex; gap: 1.0rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+    .stat-card { flex: 1; min-width: 180px; background: #fff; border-radius: 8px; padding: 1.0rem; box-shadow: 0 2px 4px rgba(0,0,0,0.08); transition: all 0.3s ease; }
+    .stat-card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.12); transform: translateY(-2px); }
+    .stat-card.total { border-left: 4px solid #3498db; }
+    .stat-card.valid { border-left: 4px solid #2ecc71; }
+    .stat-card.invalid { border-left: 4px solid #e74c3c; }
+    .stat-card.expired { border-left: 4px solid #95a5a6; }
+    .stat-card h3 { font-size: 0.90rem; color: #7f8c8d; margin-bottom: 0.4rem; text-transform: uppercase; letter-spacing: 0.5px; }
+    .stat-card .stat-number { font-size: 2.0rem; font-weight: 700; color: #2c3e50; }
+
+    .upload-section { background: #fff; border-radius: 8px; padding: 1.5rem; margin-bottom: 1.5rem; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
+    .upload-section h2 { font-size: 1.2rem; margin-bottom: 1rem; color: #2c3e50; }
+    .upload-container { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+    .file-input-wrapper { position: relative; overflow: hidden; display: inline-block; }
+    .file-input-wrapper input[type=file] { position: absolute; left: -9999px; }
+    .file-input-label { display: inline-block; padding: 0.75rem 1.5rem; background: #3498db; color: white; border-radius: 6px; cursor: pointer; font-size: 0.95rem; font-weight: 500; transition: all 0.3s ease; }
+    .file-input-label:hover { background: #2980b9; transform: translateY(-2px); box-shadow: 0 4px 8px rgba(52,152,219,0.3); }
+    .file-name { padding: 0.5rem 1rem; background: #ecf0f1; border-radius: 4px; color: #34495e; font-size: 0.9rem; }
+    .upload-btn { padding: 0.75rem 1.5rem; background: #2ecc71; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 0.95rem; font-weight: 500; transition: all 0.3s ease; }
+    .upload-btn:hover { background: #27ae60; transform: translateY(-2px); box-shadow: 0 4px 8px rgba(46,204,113,0.3); }
+    .upload-btn:disabled { background: #95a5a6; cursor: not-allowed; transform: none; }
+    .export-btn { padding: 0.75rem 1.5rem; background: #27ae60; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 0.95rem; font-weight: 500; transition: all 0.3s ease; display: inline-flex; align-items: center; gap: 0.5rem; }
+    .export-btn:hover { background: #229954; transform: translateY(-2px); box-shadow: 0 4px 8px rgba(39,174,96,0.3); }
+    .export-btn:disabled { background: #95a5a6; cursor: not-allowed; transform: none; }
+    .clear-btn { padding: 0.75rem 1.5rem; background: #e74c3c; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 0.95rem; font-weight: 500; transition: all 0.3s ease; }
+    .clear-btn:hover { background: #c0392b; transform: translateY(-2px); box-shadow: 0 4px 8px rgba(231,76,60,0.3); }
+    .upload-status { padding: 0.5rem 1rem; border-radius: 4px; font-size: 0.9rem; margin-top: 0.5rem; }
+    .upload-status.success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+    .upload-status.error { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+    .upload-status.info { background: #d1ecf1; color: #0c5460; border: 1px solid #bee5eb; }
+
+    .search-filter { display: flex; align-items: center; gap: 1.5rem; margin-bottom: 1.0rem; flex-wrap: wrap; }
+    .search-box { flex: 1; min-width: 250px; padding: 0.65rem 1.0rem; border: 1px solid #ddd; border-radius: 6px; font-size: 0.95rem; transition: all 0.3s ease; }
+    .search-box:focus { outline: none; border-color: #3498db; box-shadow: 0 0 0 3px rgba(52,152,219,0.1); }
+
+    /* Enhanced Filter Buttons */
+    .filter-section { background: #fff; border-radius: 12px; padding: 1.2rem; margin-bottom: 1.5rem; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
+    .filter-rows { display: flex; flex-direction: column; gap: 1rem; }
+    .filter-row { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center; }
+    .filter-row-label { font-size: 0.85rem; color: #7f8c8d; font-weight: 600; min-width: 80px; }
+
+    .filter-btn { 
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.6rem 1.2rem; 
+      border: 2px solid #e0e0e0; 
+      background: #fff; 
+      color: #34495e; 
+      border-radius: 20px; 
+      cursor: pointer; 
+      font-size: 0.9rem; 
+      font-weight: 500; 
+      transition: all 0.3s ease; 
+      white-space: nowrap;
+    }
+    .filter-btn:hover { 
+      background: #f5f7fa; 
+      transform: translateY(-2px);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    .filter-btn.active { 
+      background: #6c5ce7; 
+      color: white; 
+      border-color: #6c5ce7;
+      box-shadow: 0 4px 12px rgba(108,92,231,0.3); 
+    }
+
+    .filter-btn .icon { font-size: 1.1rem; }
+    .filter-btn .count { 
+      background: rgba(0,0,0,0.1); 
+      padding: 0.15rem 0.5rem; 
+      border-radius: 12px; 
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .filter-btn.active .count { background: rgba(255,255,255,0.3); }
+
+    /* Specific button colors when active */
+    .filter-btn.active.all-forms { background: #3498db; border-color: #3498db; }
+    .filter-btn.active.dealer { background: #5dade2; border-color: #5dade2; }
+    .filter-btn.active.oem { background: #ec7063; border-color: #ec7063; }
+    .filter-btn.active.generic { background: #f8b500; border-color: #f8b500; }
+    .filter-btn.active.tekion { background: #f39c12; border-color: #f39c12; }
+    .filter-btn.active.state { background: #6c5ce7; border-color: #6c5ce7; }
+    .filter-btn.active.law { background: #8e44ad; border-color: #8e44ad; }
+    .filter-btn.active.others { background: #f4d03f; border-color: #f4d03f; color: #34495e; }
+    .filter-btn.active.missing { background: #f39c12; border-color: #f39c12; }
+
+    /* State Dropdown Filter */
+    .state-filter-container {
+      display: none;
+      margin-top: 0.5rem;
+      animation: slideDown 0.3s ease;
+    }
+    .state-filter-container.show {
+      display: block;
+    }
+
+    @keyframes slideDown {
+      from { opacity: 0; transform: translateY(-10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .state-dropdown {
+      padding: 0.65rem 1.0rem;
+      border: 2px solid #6c5ce7;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      background: #fff;
+      color: #34495e;
+      cursor: pointer;
+      min-width: 200px;
+      transition: all 0.3s ease;
+      font-weight: 500;
+    }
+    .state-dropdown:hover {
+      border-color: #5648c7;
+      box-shadow: 0 2px 8px rgba(108,92,231,0.2);
+    }
+    .state-dropdown:focus {
+      outline: none;
+      border-color: #5648c7;
+      box-shadow: 0 0 0 3px rgba(108,92,231,0.1);
+    }
+
+    .content-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem; margin-top: 1.5rem; }
+    .forms-section, .chart-section { background: #fff; border-radius: 8px; padding: 1.5rem; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
+    .forms-section h2, .chart-section h2 { font-size: 1.4rem; margin-bottom: 1.0rem; color: #2c3e50; border-bottom: 2px solid #ecf0f1; padding-bottom: 0.5rem; }
+    .category-container { margin-bottom: 1.5rem; }
+    .category-header { font-size: 1.15rem; font-weight: 600; color: #34495e; margin-bottom: 0.6rem; padding: 0.5rem 0.75rem; background: #f8f9fa; border-radius: 4px; display: flex; justify-content: space-between; align-items: center; }
+    .category-count { font-size: 0.9rem; color: #7f8c8d; font-weight: 400; }
+    .forms-list { display: grid; gap: 0.75rem; }
+    .form-item { padding: 0.85rem 1.0rem; background: #f8f9fa; border-radius: 6px; border-left: 4px solid #3498db; transition: all 0.3s ease; cursor: pointer; }
+    .form-item:hover { background: #e8f4f8; transform: translateX(5px); box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+    .form-item.invalid { border-left-color: #e74c3c; background: #fef5f5; }
+    .form-item.invalid:hover { background: #fde2e2; }
+    .form-item.expired { border-left-color: #95a5a6; background: #f5f6f7; opacity: 0.7; }
+    .form-item.expired:hover { background: #e8eaec; }
+    .form-key { font-weight: 600; color: #2c3e50; font-size: 0.95rem; margin-bottom: 0.3rem; }
+    .form-name { color: #34495e; font-size: 0.9rem; margin-bottom: 0.3rem; }
+    .form-details { display: flex; gap: 1.0rem; flex-wrap: wrap; margin-top: 0.4rem; }
+    .form-detail { font-size: 0.85rem; color: #7f8c8d; }
+    .form-detail strong { color: #34495e; }
+    .badge { display: inline-block; padding: 0.2rem 0.5rem; background: #3498db; color: white; border-radius: 3px; font-size: 0.75rem; margin-right: 0.3rem; }
+    .badge.oem { background: #3498db; }
+    .badge.dealer { background: #9b59b6; }
+    .badge.customer { background: #e67e22; }
+    .badge.ready { background: #2ecc71; }
+    .badge.draft { background: #f39c12; }
+    .no-results { text-align: center; padding: 2.0rem; color: #7f8c8d; font-size: 1.1rem; }
+    .empty-state { text-align: center; padding: 3rem 2rem; color: #7f8c8d; }
+    .empty-state h3 { font-size: 1.5rem; margin-bottom: 1rem; }
+    .empty-state p { font-size: 1.1rem; line-height: 1.6; }
+    #myChart { max-width: 100%; height: auto; }
+    @media (max-width: 968px) { .content-grid { grid-template-columns: 1fr; } }
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body>
+  <div class="container">
+    <h1>📋 Forms Management Dashboard</h1>
+
+    <!-- Upload Section -->
+    <div class="upload-section">
+      <h2>📤 Upload Forms Data (JSON)</h2>
+      <div class="upload-container">
+        <div class="file-input-wrapper">
+          <input type="file" id="fileInput" accept=".json" />
+          <label for="fileInput" class="file-input-label">Choose JSON File</label>
+        </div>
+        <span class="file-name" id="fileName">No file selected</span>
+        <button class="upload-btn" id="uploadBtn" disabled>Process & Load Data</button>
+        <button class="export-btn" id="exportBtn" disabled>
+          <span>📥</span>
+          <span>Export to Excel</span>
+        </button>
+        <button class="clear-btn" id="clearBtn">Clear Data</button>
+      </div>
+      <div id="uploadStatus"></div>
+    </div>
+
+    <!-- Stats Overview -->
+    <div class="stats-overview">
+      <div class="stat-card total">
+        <h3>Total Forms</h3>
+        <div class="stat-number" id="totalForms">0</div>
+      </div>
+      <div class="stat-card valid">
+        <h3>Valid Forms</h3>
+        <div class="stat-number" id="validForms">0</div>
+      </div>
+      <div class="stat-card invalid">
+        <h3>Invalid Forms</h3>
+        <div class="stat-number" id="invalidForms">0</div>
+      </div>
+      <div class="stat-card expired">
+        <h3>Expired Forms</h3>
+        <div class="stat-number" id="expiredForms">0</div>
+      </div>
+    </div>
+
+    <!-- Search Box -->
+    <div class="search-filter">
+      <input type="text" class="search-box" id="searchBox" placeholder="🔍 Search by form name, key, or PDF name..." />
+    </div>
+
+    <!-- Enhanced Filter Section -->
+    <div class="filter-section">
+      <div class="filter-rows">
+        <!-- Row 1: Category Filters -->
+        <div class="filter-row">
+          <button class="filter-btn all-forms active" data-filter="all" data-type="category">
+            <span class="icon">📋</span>
+            <span>All Forms</span>
+            <span class="count" id="count-all">0</span>
+          </button>
+          <button class="filter-btn dealer" data-filter="Dealer" data-type="category">
+            <span class="icon">🏢</span>
+            <span>Dealer</span>
+            <span class="count" id="count-dealer">0</span>
+          </button>
+          <button class="filter-btn oem" data-filter="OEM" data-type="category">
+            <span class="icon">🏭</span>
+            <span>OEM</span>
+            <span class="count" id="count-oem">0</span>
+          </button>
+          <button class="filter-btn generic" data-filter="Generic" data-type="category">
+            <span class="icon">📄</span>
+            <span>Generic</span>
+            <span class="count" id="count-generic">0</span>
+          </button>
+          <button class="filter-btn tekion" data-filter="Tekion" data-type="category">
+            <span class="icon">⚡</span>
+            <span>Tekion</span>
+            <span class="count" id="count-tekion">0</span>
+          </button>
+          <button class="filter-btn state" data-filter="State" data-type="category" id="stateBtn">
+            <span class="icon">📊</span>
+            <span>State</span>
+            <span class="count" id="count-state">0</span>
+          </button>
+          <button class="filter-btn law" data-filter="Law" data-type="category">
+            <span class="icon">⚖️</span>
+            <span>Law</span>
+            <span class="count" id="count-law">0</span>
+          </button>
+          <button class="filter-btn others" data-filter="Others" data-type="category">
+            <span class="icon">📁</span>
+            <span>Others</span>
+            <span class="count" id="count-others">0</span>
+          </button>
+        </div>
+
+        <!-- State Dropdown Filter (appears when State button is clicked) -->
+        <div class="filter-row state-filter-container" id="stateFilterContainer">
+          <select class="state-dropdown" id="stateDropdown">
+            <option value="all-states">All States</option>
+          </select>
+        </div>
+
+        <!-- Row 2: Status Filter -->
+        <div class="filter-row">
+          <button class="filter-btn missing" data-filter="missing-label" data-type="status">
+            <span class="icon">🏷️</span>
+            <span>Missing Label</span>
+            <span class="count" id="count-missing">0</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Content Grid -->
+    <div class="content-grid">
+      <div class="forms-section">
+        <h2>Forms List</h2>
+        <div id="formsContainer">
+          <div class="empty-state">
+            <h3>No Data Loaded</h3>
+            <p>Please upload a JSON file to view forms data.</p>
+          </div>
+        </div>
+      </div>
+      <div class="chart-section">
+        <h2>Distribution</h2>
+        <canvas id="myChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    let formsListData = [];
+    let pieChart = null;
+    let currentFilter = 'all';
+    let currentStateFilter = 'all-states';
+    let currentSearch = '';
+    let selectedFile = null;
+    let availableStates = new Set();
+
+    // Extract state code from formKey (USA_XX format)
+    function extractStateCode(formKey) {
+      if (!formKey) return null;
+      const match = formKey.match(/USA_([A-Z]{2})_/i);
+      return match ? match[1].toUpperCase() : null;
+    }
+
+    // File upload handlers
+    document.getElementById('fileInput').addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      if (file) {
+        if (file.type === 'application/json' || file.name.endsWith('.json')) {
+          selectedFile = file;
+          document.getElementById('fileName').textContent = file.name;
+          document.getElementById('uploadBtn').disabled = false;
+          showStatus('File selected: ' + file.name, 'info');
+        } else {
+          showStatus('Please select a valid JSON file', 'error');
+          resetFileInput();
+        }
+      }
+    });
+
+    document.getElementById('uploadBtn').addEventListener('click', function() {
+      if (selectedFile) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          try {
+            const jsonData = JSON.parse(e.target.result);
+
+            let dataArray = [];
+
+            // Handle nested data structure (data.hits array) or direct array
+            if (jsonData.data && Array.isArray(jsonData.data.hits)) {
+              dataArray = jsonData.data.hits;
+            } else if (jsonData.hits && Array.isArray(jsonData.hits)) {
+              dataArray = jsonData.hits;
+            } else if (Array.isArray(jsonData)) {
+              dataArray = jsonData;
+            } else {
+              throw new Error('JSON must contain an array of forms or a data.hits array structure');
+            }
+
+            if (dataArray.length === 0) {
+              throw new Error('No form data found in the JSON file');
+            }
+
+            // Clear available states
+            availableStates.clear();
+
+            // Transform and validate each form object
+            const validatedData = dataArray.map((form, index) => {
+              // Handle both formats: formKey/originalFormKey and key
+              const formKey = form.formKey || form.originalFormKey || form.key || `FORM_${index}`;
+              const formName = form.formName || form.name || 'Unnamed Form';
+
+              // Extract state code from formKey
+              const stateCode = extractStateCode(formKey);
+              if (stateCode) {
+                availableStates.add(stateCode);
+              }
+
+              // Convert timestamp to date if effectiveDate is a number (Unix timestamp)
+              let effectiveDate = form.effectiveDate || '';
+              if (typeof effectiveDate === 'number') {
+                const date = new Date(effectiveDate);
+                effectiveDate = `${String(date.getMonth() + 1).padStart(2, '0')}/${String(date.getDate()).padStart(2, '0')}/${date.getFullYear()}`;
+              }
+
+              // Convert expiryDate if it's a timestamp
+              let expiryDate = form.expiryDate || '';
+              if (typeof expiryDate === 'number') {
+                const date = new Date(expiryDate);
+                expiryDate = `${String(date.getMonth() + 1).padStart(2, '0')}/${String(date.getDate()).padStart(2, '0')}/${date.getFullYear()}`;
+              }
+
+              // Determine form types based on available fields
+              let formTypes = [];
+              if (form.formTypes && Array.isArray(form.formTypes)) {
+                formTypes = form.formTypes;
+              } else if (form.formPrinterType || form.printerType) {
+                formTypes = [form.formPrinterType || form.printerType];
+              } else if (form.formState) {
+                formTypes = [form.formState];
+              }
+
+              // Extract category from labels or formKey
+              let category = 'Others';
+              const labels = form.labels || [];
+
+              if (labels.length > 0) {
+                const firstLabel = labels[0].toUpperCase();
+                if (firstLabel.includes('DEALER')) category = 'Dealer';
+                else if (firstLabel.includes('OEM')) category = 'OEM';
+                else if (firstLabel.includes('GENERIC')) category = 'Generic';
+                else if (firstLabel.includes('TEKION')) category = 'Tekion';
+                else if (firstLabel.includes('STATE') || firstLabel.includes('CMN')) category = 'State';
+                else if (firstLabel.includes('LAW')) category = 'Law';
+              } else if (formKey) {
+                const keyUpper = formKey.toUpperCase();
+                if (keyUpper.includes('DEALER')) category = 'Dealer';
+                else if (keyUpper.includes('OEM')) category = 'OEM';
+                else if (keyUpper.includes('GENERIC')) category = 'Generic';
+                else if (keyUpper.includes('TEKION')) category = 'Tekion';
+                else if (keyUpper.includes('STATE') || keyUpper.includes('CMN') || keyUpper.match(/USA_[A-Z]{2}_/)) category = 'State';
+                else if (keyUpper.includes('LAW')) category = 'Law';
+              }
+
+              return {
+                key: formKey,
+                name: formName,
+                licenceNumber: form.licenseNumber || form.licenceNumber || form.code || '',
+                effectiveDate: effectiveDate,
+                expiryDate: expiryDate,
+                formTypes: formTypes,
+                state: form.formState || '',
+                pdfName: form.pdfName || '',
+                printerType: form.formPrinterType || form.printerType || '',
+                pageCount: form.pageCount || 0,
+                labels: labels,
+                id: form.id || '',
+                category: category,
+                stateCode: stateCode
+              };
+            });
+
+            // Load validated data
+            formsListData = validatedData;
+
+            // Populate state dropdown
+            populateStateDropdown();
+
+            // Enable export button
+            document.getElementById('exportBtn').disabled = false;
+
+            const count = jsonData.data && jsonData.data.count ? jsonData.data.count : validatedData.length;
+            showStatus(`Successfully loaded ${validatedData.length} forms from JSON file (Total count: ${count})`, 'success');
+            renderForms();
+            resetFileInput();
+
+          } catch (error) {
+            showStatus('Error parsing JSON: ' + error.message, 'error');
+            console.error('JSON Parse Error:', error);
+          }
+        };
+        reader.onerror = function() {
+          showStatus('Error reading file', 'error');
+        };
+        reader.readAsText(selectedFile);
+      }
+    });
+
+    document.getElementById('clearBtn').addEventListener('click', function() {
+      if (formsListData.length === 0) {
+        showStatus('No data to clear', 'info');
+        return;
+      }
+
+      if (confirm('Are you sure you want to clear all data?')) {
+        formsListData = [];
+        availableStates.clear();
+        populateStateDropdown();
+        document.getElementById('exportBtn').disabled = true;
+        showStatus('Data cleared successfully', 'info');
+        currentFilter = 'all';
+        currentStateFilter = 'all-states';
+        currentSearch = '';
+        document.getElementById('searchBox').value = '';
+        document.getElementById('stateFilterContainer').classList.remove('show');
+        document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
+        document.querySelector('[data-filter="all"]').classList.add('active');
+        renderForms();
+        resetFileInput();
+      }
+    });
+
+    // Export to Excel functionality
+    document.getElementById('exportBtn').addEventListener('click', function() {
+      if (formsListData.length === 0) {
+        showStatus('No data to export', 'error');
+        return;
+      }
+
+      try {
+        // Get filtered data based on current filters
+        const exportData = filterForms(formsListData, currentFilter, currentStateFilter, currentSearch);
+
+        if (exportData.length === 0) {
+          showStatus('No data matches current filters to export', 'error');
+          return;
+        }
+
+        // Prepare data for Excel
+        const excelData = exportData.map(form => ({
+          'Form Key': form.key,
+          'Form Name': form.name,
+          'Category': form.category,
+          'State Code': form.stateCode || 'N/A',
+          'PDF Name': form.pdfName || 'N/A',
+          'License Number': form.licenceNumber || 'N/A',
+          'Effective Date': form.effectiveDate || 'N/A',
+          'Expiry Date': form.expiryDate || 'N/A',
+          'Printer Type': form.printerType || 'N/A',
+          'Page Count': form.pageCount || 0,
+          'Form State': form.state || 'N/A',
+          'Labels': form.labels && form.labels.length > 0 ? form.labels.join(', ') : 'No Labels',
+          'Status': isFormExpired(form) ? 'Expired' : (isFormValid(form) ? 'Valid' : 'Invalid'),
+          'ID': form.id || 'N/A'
+        }));
+
+        // Create workbook
+        const wb = XLSX.utils.book_new();
+        const ws = XLSX.utils.json_to_sheet(excelData);
+
+        // Set column widths
+        const colWidths = [
+          { wch: 40 }, // Form Key
+          { wch: 50 }, // Form Name
+          { wch: 15 }, // Category
+          { wch: 12 }, // State Code
+          { wch: 50 }, // PDF Name
+          { wch: 20 }, // License Number
+          { wch: 15 }, // Effective Date
+          { wch: 15 }, // Expiry Date
+          { wch: 15 }, // Printer Type
+          { wch: 12 }, // Page Count
+          { wch: 20 }, // Form State
+          { wch: 40 }, // Labels
+          { wch: 12 }, // Status
+          { wch: 30 }  // ID
+        ];
+        ws['!cols'] = colWidths;
+
+        // Add worksheet to workbook
+        XLSX.utils.book_append_sheet(wb, ws, 'Forms Data');
+
+        // Generate filename with timestamp
+        const timestamp = new Date().toISOString().slice(0, 19).replace(/:/g, '-');
+        const filterSuffix = currentFilter !== 'all' ? `_${currentFilter}` : '';
+        const stateSuffix = currentStateFilter !== 'all-states' ? `_${currentStateFilter}` : '';
+        const filename = `Forms_Export${filterSuffix}${stateSuffix}_${timestamp}.xlsx`;
+
+        // Save file
+        XLSX.writeFile(wb, filename);
+
+        showStatus(`Successfully exported ${exportData.length} forms to ${filename}`, 'success');
+
+      } catch (error) {
+        showStatus('Error exporting to Excel: ' + error.message, 'error');
+        console.error('Export Error:', error);
+      }
+    });
+
+    function resetFileInput() {
+      document.getElementById('fileInput').value = '';
+      document.getElementById('fileName').textContent = 'No file selected';
+      document.getElementById('uploadBtn').disabled = true;
+      selectedFile = null;
+    }
+
+    function showStatus(message, type) {
+      const statusDiv = document.getElementById('uploadStatus');
+      statusDiv.textContent = message;
+      statusDiv.className = `upload-status ${type}`;
+      statusDiv.style.display = 'block';
+
+      setTimeout(() => {
+        statusDiv.style.display = 'none';
+      }, 5000);
+    }
+
+    // Populate state dropdown with extracted state codes
+    function populateStateDropdown() {
+      const dropdown = document.getElementById('stateDropdown');
+      dropdown.innerHTML = '<option value="all-states">All States</option>';
+
+      const sortedStates = Array.from(availableStates).sort();
+      sortedStates.forEach(state => {
+        const option = document.createElement('option');
+        option.value = state;
+        option.textContent = state;
+        dropdown.appendChild(option);
+      });
+    }
+
+    // Date parsing utility
+    function parseDate(dateStr) {
+      if (!dateStr) return null;
+      if (typeof dateStr === 'number') {
+        return new Date(dateStr);
+      }
+      const parts = dateStr.split('/');
+      if (parts.length !== 3) return null;
+      return new Date(parts[2], parts[0] - 1, parts[1]);
+    }
+
+    // Validation functions
+    function isFormValid(form) {
+      return form.key && form.key.trim() !== '' &&
+             form.name && form.name.trim() !== '' &&
+             form.effectiveDate && form.effectiveDate !== '';
+    }
+
+    function isFormExpired(form) {
+      if (!form.expiryDate && !form.effectiveDate) return false;
+
+      // Check expiry date if available
+      if (form.expiryDate) {
+        const expiryDate = parseDate(form.expiryDate);
+        if (expiryDate && expiryDate < new Date()) {
+          return true;
+        }
+      }
+
+      // Fallback to old logic for effectiveDate before June 1, 2024
+      if (form.effectiveDate) {
+        const effectiveDate = parseDate(form.effectiveDate);
+        if (!effectiveDate) return false;
+        const cutoffDate = new Date(2024, 5, 1); // June 1, 2024
+        return effectiveDate < cutoffDate;
+      }
+
+      return false;
+    }
+
+    function hasMissingLabel(form) {
+      return !form.labels || form.labels.length === 0;
+    }
+
+    // Filter and search functions
+    function filterForms(forms, filter, stateFilter, search) {
+      let filtered = forms;
+
+      // Apply category/status filter
+      if (filter === 'missing-label') {
+        filtered = filtered.filter(f => hasMissingLabel(f));
+      } else if (filter !== 'all') {
+        filtered = filtered.filter(f => f.category === filter);
+      }
+
+      // Apply state filter when State category is active
+      if (filter === 'State' && stateFilter !== 'all-states') {
+        filtered = filtered.filter(f => f.stateCode === stateFilter);
+      }
+
+      // Apply search
+      if (search) {
+        const searchLower = search.toLowerCase();
+        filtered = filtered.filter(f =>
+          (f.name && f.name.toLowerCase().includes(searchLower)) ||
+          (f.key && f.key.toLowerCase().includes(searchLower)) ||
+          (f.pdfName && f.pdfName.toLowerCase().includes(searchLower)) ||
+          (f.licenceNumber && f.licenceNumber.toLowerCase().includes(searchLower))
+        );
+      }
+
+      return filtered;
+    }
+
+    // Group forms by category
+    function groupFormsByCategory(forms) {
+      const categories = {
+        'Dealer': [],
+        'OEM': [],
+        'Generic': [],
+        'Tekion': [],
+        'State': [],
+        'Law': [],
+        'Others': [],
+        'Missing Label': []
+      };
+
+      forms.forEach(form => {
+        if (hasMissingLabel(form)) {
+          categories['Missing Label'].push(form);
+        } else {
+          const cat = form.category || 'Others';
+          if (categories[cat]) {
+            categories[cat].push(form);
+          } else {
+            categories['Others'].push(form);
+          }
+        }
+      });
+
+      return categories;
+    }
+
+    // Update filter counts
+    function updateFilterCounts() {
+      document.getElementById('count-all').textContent = formsListData.length;
+      document.getElementById('count-dealer').textContent = formsListData.filter(f => f.category === 'Dealer').length;
+      document.getElementById('count-oem').textContent = formsListData.filter(f => f.category === 'OEM').length;
+      document.getElementById('count-generic').textContent = formsListData.filter(f => f.category === 'Generic').length;
+      document.getElementById('count-tekion').textContent = formsListData.filter(f => f.category === 'Tekion').length;
+      document.getElementById('count-state').textContent = formsListData.filter(f => f.category === 'State').length;
+      document.getElementById('count-law').textContent = formsListData.filter(f => f.category === 'Law').length;
+      document.getElementById('count-others').textContent = formsListData.filter(f => f.category === 'Others').length;
+      document.getElementById('count-missing').textContent = formsListData.filter(f => hasMissingLabel(f)).length;
+    }
+
+    // Render forms
+    function renderForms() {
+      const filtered = filterForms(formsListData, currentFilter, currentStateFilter, currentSearch);
+      const grouped = groupFormsByCategory(filtered);
+      const container = document.getElementById('formsContainer');
+
+      if (formsListData.length === 0) {
+        container.innerHTML = `<div class="empty-state">
+          <h3>No Data Loaded</h3>
+          <p>Please upload a JSON file to view forms data.</p>
+        </div>`;
+        updateStats();
+        updateChart();
+        updateFilterCounts();
+        return;
+      }
+
+      if (filtered.length === 0) {
+        container.innerHTML = '<div class="no-results">No forms found matching your criteria</div>';
+        updateStats();
+        updateChart();
+        updateFilterCounts();
+        return;
+      }
+
+      let html = '';
+      Object.keys(grouped).forEach(category => {
+        const forms = grouped[category];
+        if (forms.length > 0) {
+          html += `<div class="category-container">`;
+          html += `<div class="category-header"><span>${category}</span><span class="category-count">${forms.length} forms</span></div>`;
+          html += `<div class="forms-list">`;
+
+          forms.forEach(form => {
+            const isInvalid = !isFormValid(form);
+            const isExp = isFormExpired(form);
+            const statusClass = isExp ? 'expired' : (isInvalid ? 'invalid' : '');
+
+            html += `<div class="form-item ${statusClass}">`;
+            html += `<div class="form-key">${form.key}${form.stateCode ? ' <span style="color: #6c5ce7; font-weight: 700;">(' + form.stateCode + ')</span>' : ''}</div>`;
+            html += `<div class="form-name">${form.name}</div>`;
+
+            if (form.labels && form.labels.length > 0) {
+              html += '<div>';
+              form.labels.forEach(label => {
+                html += `<span class="badge">${label}</span>`;
+              });
+              html += '</div>';
+            } else {
+              html += '<div><span class="badge" style="background: #e74c3c;">No Label</span></div>';
+            }
+
+            html += `<div class="form-details">`;
+            if (form.pdfName) {
+              html += `<span class="form-detail"><strong>PDF:</strong> ${form.pdfName}</span>`;
+            }
+            if (form.licenceNumber) {
+              html += `<span class="form-detail"><strong>License:</strong> ${form.licenceNumber}</span>`;
+            }
+            html += `<span class="form-detail"><strong>Effective:</strong> ${form.effectiveDate || 'N/A'}</span>`;
+            if (form.expiryDate) {
+              html += `<span class="form-detail"><strong>Expiry:</strong> ${form.expiryDate}</span>`;
+            }
+            if (form.printerType) {
+              html += `<span class="form-detail"><strong>Printer:</strong> ${form.printerType}</span>`;
+            }
+            if (form.pageCount) {
+              html += `<span class="form-detail"><strong>Pages:</strong> ${form.pageCount}</span>`;
+            }
+
+            if (isExp) {
+              html += `<span class="form-detail" style="color: #e74c3c;"><strong>⚠ Expired</strong></span>`;
+            } else if (isInvalid) {
+              html += `<span class="form-detail" style="color: #e74c3c;"><strong>⚠ Incomplete</strong></span>`;
+            }
+
+            html += `</div></div>`;
+          });
+
+          html += `</div></div>`;
+        }
+      });
+
+      container.innerHTML = html;
+      updateStats();
+      updateChart();
+      updateFilterCounts();
+    }
+
+    // Update statistics
+    function updateStats() {
+      const total = formsListData.length;
+      const valid = formsListData.filter(f => isFormValid(f) && !isFormExpired(f)).length;
+      const invalid = formsListData.filter(f => !isFormValid(f)).length;
+      const expired = formsListData.filter(f => isFormExpired(f)).length;
+
+      document.getElementById('totalForms').textContent = total;
+      document.getElementById('validForms').textContent = valid;
+      document.getElementById('invalidForms').textContent = invalid;
+      document.getElementById('expiredForms').textContent = expired;
+    }
+
+    // Update chart
+    function updateChart() {
+      const dealerCount = formsListData.filter(f => f.category === 'Dealer').length;
+      const oemCount = formsListData.filter(f => f.category === 'OEM').length;
+      const genericCount = formsListData.filter(f => f.category === 'Generic').length;
+      const tekionCount = formsListData.filter(f => f.category === 'Tekion').length;
+      const stateCount = formsListData.filter(f => f.category === 'State').length;
+      const lawCount = formsListData.filter(f => f.category === 'Law').length;
+      const othersCount = formsListData.filter(f => f.category === 'Others').length;
+      const missingCount = formsListData.filter(f => hasMissingLabel(f)).length;
+
+      const ctx = document.getElementById('myChart').getContext('2d');
+
+      if (pieChart) {
+        pieChart.destroy();
+      }
+
+      pieChart = new Chart(ctx, {
+        type: 'pie',
+        data: {
+          labels: ['Dealer', 'OEM', 'Generic', 'Tekion', 'State', 'Law', 'Others', 'Missing Label'],
+          datasets: [{
+            data: [dealerCount, oemCount, genericCount, tekionCount, stateCount, lawCount, othersCount, missingCount],
+            backgroundColor: ['#5dade2', '#ec7063', '#f8b500', '#f39c12', '#6c5ce7', '#8e44ad', '#f4d03f', '#e74c3c'],
+            borderWidth: 2,
+            borderColor: '#fff'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: true,
+          plugins: {
+            legend: { position: 'bottom', labels: { padding: 15, font: { size: 12 } } },
+            tooltip: {
+              callbacks: {
+                label: function(context) {
+                  const label = context.label || '';
+                  const value = context.parsed || 0;
+                  const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                  const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
+                  return `${label}: ${value} (${percentage}%)`;
+                }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    // Event listeners
+    document.getElementById('searchBox').addEventListener('input', function(e) {
+      currentSearch = e.target.value;
+      renderForms();
+    });
+
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.addEventListener('click', function() {
+        // Remove active class from all buttons in the same row
+        const filterType = this.getAttribute('data-type');
+        document.querySelectorAll(`.filter-btn[data-type="${filterType}"]`).forEach(b => b.classList.remove('active'));
+
+        // Add active class to clicked button
+        this.classList.add('active');
+        currentFilter = this.getAttribute('data-filter');
+
+        // Show/hide state dropdown based on State button
+        const stateFilterContainer = document.getElementById('stateFilterContainer');
+        if (currentFilter === 'State') {
+          stateFilterContainer.classList.add('show');
+        } else {
+          stateFilterContainer.classList.remove('show');
+          currentStateFilter = 'all-states';
+          document.getElementById('stateDropdown').value = 'all-states';
+        }
+
+        renderForms();
+      });
+    });
+
+    // State dropdown change event
+    document.getElementById('stateDropdown').addEventListener('change', function(e) {
+      currentStateFilter = e.target.value;
+      renderForms();
+    });
+
+    // Initialize with empty state
+    renderForms();
+  </script>
+</body>
+</html>
