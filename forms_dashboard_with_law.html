@@ -332,38 +332,177 @@
       }
     });
 
+    // Helper function to find arrays in nested objects
+    function findArraysInObject(obj, maxDepth = 5, currentDepth = 0) {
+      const arrays = [];
+      
+      if (currentDepth > maxDepth) return arrays;
+      
+      if (Array.isArray(obj)) {
+        arrays.push(obj);
+        return arrays;
+      }
+      
+      if (obj && typeof obj === 'object') {
+        for (const key in obj) {
+          if (obj.hasOwnProperty(key)) {
+            const value = obj[key];
+            if (Array.isArray(value) && value.length > 0) {
+              // Check if array contains objects (potential form data)
+              if (typeof value[0] === 'object' && value[0] !== null) {
+                arrays.push(value);
+              }
+            } else if (typeof value === 'object' && value !== null) {
+              arrays.push(...findArraysInObject(value, maxDepth, currentDepth + 1));
+            }
+          }
+        }
+      }
+      
+      return arrays;
+    }
+
+    // Helper function to find a field value with multiple possible names
+    function findFieldValue(obj, possibleNames, defaultValue = '') {
+      if (!obj || typeof obj !== 'object') return defaultValue;
+      
+      for (const name of possibleNames) {
+        // Check exact match
+        if (obj.hasOwnProperty(name) && obj[name] != null) {
+          const value = obj[name];
+          // Return non-empty values, or 0 for numbers, or arrays even if empty
+          if (value === 0 || value === false || (Array.isArray(value)) || (value !== '')) {
+            return value;
+          }
+        }
+        
+        // Check case-insensitive match
+        const keys = Object.keys(obj);
+        const matchedKey = keys.find(k => k.toLowerCase() === name.toLowerCase());
+        if (matchedKey && obj[matchedKey] != null) {
+          const value = obj[matchedKey];
+          if (value === 0 || value === false || (Array.isArray(value)) || (value !== '')) {
+            return value;
+          }
+        }
+      }
+      
+      return defaultValue;
+    }
+
+    // Helper function to normalize dates to MM/DD/YYYY format
+    function normalizeDate(dateValue) {
+      if (!dateValue) return '';
+      
+      let date = null;
+      
+      // Handle Unix timestamp (number)
+      if (typeof dateValue === 'number') {
+        date = new Date(dateValue);
+      }
+      // Handle ISO string or other date string formats
+      else if (typeof dateValue === 'string') {
+        // Try parsing as ISO string or standard date
+        date = new Date(dateValue);
+        
+        // If invalid, try MM/DD/YYYY format
+        if (isNaN(date.getTime())) {
+          const parts = dateValue.split(/[\/\-]/);
+          if (parts.length === 3) {
+            // Try different date formats
+            // MM/DD/YYYY or DD/MM/YYYY
+            const a = parseInt(parts[0]);
+            const b = parseInt(parts[1]);
+            const c = parseInt(parts[2]);
+            
+            // Assume YYYY-MM-DD if first part > 1000
+            if (a > 1000) {
+              date = new Date(a, b - 1, c);
+            } else if (c > 1000) {
+              // MM/DD/YYYY or DD/MM/YYYY
+              date = new Date(c, a - 1, b);
+            }
+          }
+        }
+      }
+      
+      // Format as MM/DD/YYYY
+      if (date && !isNaN(date.getTime()) && date.getFullYear() > 1900) {
+        return `${String(date.getMonth() + 1).padStart(2, '0')}/${String(date.getDate()).padStart(2, '0')}/${date.getFullYear()}`;
+      }
+      
+      // Return original if it looks like a valid date string
+      if (typeof dateValue === 'string' && dateValue.trim() !== '') {
+        return dateValue;
+      }
+      
+      return '';
+    }
+
     document.getElementById('uploadBtn').addEventListener('click', function() {
       if (selectedFile) {
+        // Show processing status
+        showStatus('Processing file... Please wait.', 'info');
+        
         const reader = new FileReader();
         reader.onload = function(e) {
           try {
-            const jsonData = JSON.parse(e.target.result);
+            // Parse JSON with try-catch for large files
+            let jsonData;
+            try {
+              jsonData = JSON.parse(e.target.result);
+            } catch (parseError) {
+              throw new Error('Invalid JSON format: ' + parseError.message);
+            }
 
             let dataArray = [];
 
-            // Handle nested data structure (data.hits array) or direct array
-            if (jsonData.data && Array.isArray(jsonData.data.hits)) {
-              dataArray = jsonData.data.hits;
-            } else if (jsonData.hits && Array.isArray(jsonData.hits)) {
-              dataArray = jsonData.hits;
-            } else if (Array.isArray(jsonData)) {
-              dataArray = jsonData;
+            // Find all possible arrays in the JSON structure
+            const possibleArrays = findArraysInObject(jsonData);
+            
+            if (possibleArrays.length === 0) {
+              // No arrays found, check if it's a single object
+              if (typeof jsonData === 'object' && !Array.isArray(jsonData)) {
+                dataArray = [jsonData];
+              } else {
+                throw new Error('No form data found. Expected an array of forms or an object with nested arrays.');
+              }
             } else {
-              throw new Error('JSON must contain an array of forms or a data.hits array structure');
+              // Use the largest array found (most likely to be the main data)
+              dataArray = possibleArrays.reduce((largest, current) => 
+                current.length > largest.length ? current : largest
+              );
+              
+              console.log(`Found ${possibleArrays.length} arrays in JSON. Using largest array with ${dataArray.length} items.`);
             }
 
             if (dataArray.length === 0) {
-              throw new Error('No form data found in the JSON file');
+              throw new Error('The JSON file contains no form data. Please check the file structure.');
+            }
+
+            if (dataArray.length > 10000) {
+              console.warn(`Large dataset detected: ${dataArray.length} items. This may take a moment...`);
             }
 
             // Clear available states
             availableStates.clear();
 
-            // Transform and validate each form object
-            const validatedData = dataArray.map((form, index) => {
-              // Handle both formats: formKey/originalFormKey and key
-              const formKey = form.formKey || form.originalFormKey || form.key || `FORM_${index}`;
-              const formName = form.formName || form.name || 'Unnamed Form';
+            // Transform and validate each form object with flexible field mapping
+            const validatedData = [];
+            let skippedCount = 0;
+            
+            dataArray.forEach((form, index) => {
+              try {
+              // Handle multiple possible field names for each attribute
+              const formKey = findFieldValue(form, 
+                ['formKey', 'originalFormKey', 'key', 'form_key', 'formId', 'form_id', 'id', 'Key', 'FormKey'],
+                `FORM_${index + 1}`
+              );
+              
+              const formName = findFieldValue(form,
+                ['formName', 'name', 'form_name', 'title', 'Name', 'FormName', 'displayName', 'display_name'],
+                'Unnamed Form'
+              );
 
               // Extract state code from formKey
               const stateCode = extractStateCode(formKey);
@@ -371,36 +510,53 @@
                 availableStates.add(stateCode);
               }
 
-              // Convert timestamp to date if effectiveDate is a number (Unix timestamp)
-              let effectiveDate = form.effectiveDate || '';
-              if (typeof effectiveDate === 'number') {
-                const date = new Date(effectiveDate);
-                effectiveDate = `${String(date.getMonth() + 1).padStart(2, '0')}/${String(date.getDate()).padStart(2, '0')}/${date.getFullYear()}`;
-              }
+              // Handle dates with multiple field names and formats
+              const effectiveDateRaw = findFieldValue(form,
+                ['effectiveDate', 'effective_date', 'startDate', 'start_date', 'dateEffective', 'date_effective', 'createdDate', 'created_date']
+              );
+              const effectiveDate = normalizeDate(effectiveDateRaw);
 
-              // Convert expiryDate if it's a timestamp
-              let expiryDate = form.expiryDate || '';
-              if (typeof expiryDate === 'number') {
-                const date = new Date(expiryDate);
-                expiryDate = `${String(date.getMonth() + 1).padStart(2, '0')}/${String(date.getDate()).padStart(2, '0')}/${date.getFullYear()}`;
-              }
+              const expiryDateRaw = findFieldValue(form,
+                ['expiryDate', 'expiry_date', 'endDate', 'end_date', 'expirationDate', 'expiration_date', 'dateExpiry', 'date_expiry']
+              );
+              const expiryDate = normalizeDate(expiryDateRaw);
 
-              // Determine form types based on available fields
+              // Handle form types with multiple possible structures
               let formTypes = [];
-              if (form.formTypes && Array.isArray(form.formTypes)) {
-                formTypes = form.formTypes;
-              } else if (form.formPrinterType || form.printerType) {
-                formTypes = [form.formPrinterType || form.printerType];
-              } else if (form.formState) {
-                formTypes = [form.formState];
+              const formTypesField = findFieldValue(form, ['formTypes', 'form_types', 'types', 'type']);
+              if (Array.isArray(formTypesField)) {
+                formTypes = formTypesField;
+              } else if (formTypesField) {
+                formTypes = [formTypesField];
+              } else {
+                const printerType = findFieldValue(form, ['formPrinterType', 'printerType', 'printer_type', 'form_printer_type']);
+                const formState = findFieldValue(form, ['formState', 'form_state', 'state']);
+                if (printerType) formTypes.push(printerType);
+                if (formState) formTypes.push(formState);
               }
+
+              // Handle labels
+              let labels = findFieldValue(form, ['labels', 'tags', 'categories', 'label', 'tag', 'category'], []);
+              if (!Array.isArray(labels)) {
+                labels = labels ? [labels] : [];
+              }
+              // Ensure labels are strings and filter out invalid entries
+              labels = labels
+                .filter(l => l != null)
+                .map(l => {
+                  try {
+                    return String(l).trim();
+                  } catch (e) {
+                    return '';
+                  }
+                })
+                .filter(l => l !== '');
 
               // Extract category from labels or formKey
               let category = 'Others';
-              const labels = form.labels || [];
-
+              
               if (labels.length > 0) {
-                const firstLabel = labels[0].toUpperCase();
+                const firstLabel = String(labels[0]).toUpperCase();
                 if (firstLabel.includes('DEALER')) category = 'Dealer';
                 else if (firstLabel.includes('OEM')) category = 'OEM';
                 else if (firstLabel.includes('GENERIC')) category = 'Generic';
@@ -408,7 +564,7 @@
                 else if (firstLabel.includes('STATE') || firstLabel.includes('CMN')) category = 'State';
                 else if (firstLabel.includes('LAW')) category = 'Law';
               } else if (formKey) {
-                const keyUpper = formKey.toUpperCase();
+                const keyUpper = String(formKey).toUpperCase();
                 if (keyUpper.includes('DEALER')) category = 'Dealer';
                 else if (keyUpper.includes('OEM')) category = 'OEM';
                 else if (keyUpper.includes('GENERIC')) category = 'Generic';
@@ -417,22 +573,56 @@
                 else if (keyUpper.includes('LAW')) category = 'Law';
               }
 
-              return {
-                key: formKey,
-                name: formName,
-                licenceNumber: form.licenseNumber || form.licenceNumber || form.code || '',
-                effectiveDate: effectiveDate,
-                expiryDate: expiryDate,
-                formTypes: formTypes,
-                state: form.formState || '',
-                pdfName: form.pdfName || '',
-                printerType: form.formPrinterType || form.printerType || '',
-                pageCount: form.pageCount || 0,
-                labels: labels,
-                id: form.id || '',
-                category: category,
-                stateCode: stateCode
+              // Extract other fields with flexible naming
+              const licenceNumber = findFieldValue(form,
+                ['licenseNumber', 'licenceNumber', 'license_number', 'licence_number', 'code', 'formCode', 'form_code']
+              );
+
+              const pdfName = findFieldValue(form,
+                ['pdfName', 'pdf_name', 'fileName', 'file_name', 'documentName', 'document_name', 'pdf']
+              );
+
+              const printerType = findFieldValue(form,
+                ['formPrinterType', 'printerType', 'printer_type', 'form_printer_type', 'printType', 'print_type']
+              );
+
+              const state = findFieldValue(form,
+                ['formState', 'form_state', 'state', 'stateCode', 'state_code']
+              );
+
+              const pageCountRaw = findFieldValue(form,
+                ['pageCount', 'page_count', 'pages', 'numPages', 'num_pages', 'totalPages', 'total_pages'],
+                0
+              );
+              const pageCount = parseInt(pageCountRaw) || 0;
+
+              const id = findFieldValue(form,
+                ['id', 'ID', '_id', 'uuid', 'guid', 'formId', 'form_id']
+              );
+
+              const formData = {
+                key: formKey ? String(formKey) : `FORM_${index + 1}`,
+                name: formName ? String(formName) : 'Unnamed Form',
+                licenceNumber: licenceNumber ? String(licenceNumber) : '',
+                effectiveDate: effectiveDate || '',
+                expiryDate: expiryDate || '',
+                formTypes: formTypes || [],
+                state: state ? String(state) : '',
+                pdfName: pdfName ? String(pdfName) : '',
+                printerType: printerType ? String(printerType) : '',
+                pageCount: pageCount || 0,
+                labels: labels || [],
+                id: id ? String(id) : '',
+                category: category || 'Others',
+                stateCode: stateCode || null
               };
+              
+              validatedData.push(formData);
+              
+              } catch (formError) {
+                console.warn(`Skipping form at index ${index} due to error:`, formError);
+                skippedCount++;
+              }
             });
 
             // Load validated data
@@ -444,8 +634,23 @@
             // Enable export button
             document.getElementById('exportBtn').disabled = false;
 
-            const count = jsonData.data && jsonData.data.count ? jsonData.data.count : validatedData.length;
-            showStatus(`Successfully loaded ${validatedData.length} forms from JSON file (Total count: ${count})`, 'success');
+            // Try to extract total count from various possible fields
+            let totalCount = validatedData.length;
+            if (jsonData.data && jsonData.data.count) {
+              totalCount = jsonData.data.count;
+            } else if (jsonData.count) {
+              totalCount = jsonData.count;
+            } else if (jsonData.total) {
+              totalCount = jsonData.total;
+            } else if (jsonData.totalCount) {
+              totalCount = jsonData.totalCount;
+            }
+
+            let statusMessage = `Successfully loaded ${validatedData.length} forms from JSON file (Total count: ${totalCount})`;
+            if (skippedCount > 0) {
+              statusMessage += `. Note: ${skippedCount} item(s) were skipped due to errors.`;
+            }
+            showStatus(statusMessage, 'success');
             renderForms();
             resetFileInput();
 
